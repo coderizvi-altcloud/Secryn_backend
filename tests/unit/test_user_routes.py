@@ -16,6 +16,9 @@ def _patch_dependencies():
     ), patch(
         "app.api.endpoint.users.restore_user",
         new=AsyncMock(),
+    ), patch(
+        "app.api.endpoint.users.get_user_by_id",
+        new=AsyncMock(),
     ):
         yield
 
@@ -87,9 +90,13 @@ class TestRestoreAccount:
         restored_user = make_user(is_active=True)
         restore = await _get_mock("restore_user")
         restore.return_value = restored_user
+        get_by_id = await _get_mock("get_user_by_id")
+        get_by_id.return_value = make_user(is_active=False)
 
         resp = await client.post("/api/v1/users/me/restore")
 
         assert resp.status_code == 200
         assert resp.json()["is_active"] is True
         restore.assert_awaited_once()
+        # restore looks up the soft-deleted user including deleted records
+        assert get_by_id.await_args.kwargs["include_deleted"] is True
