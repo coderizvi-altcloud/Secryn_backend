@@ -1,0 +1,28 @@
+# VCS / CI / tooling
+.git
+.gitignore
+.github
+
+# Runtime & virtual env
+.venv
+venv
+env
+__pycache__
+*.py[cod]
+*.egg-info
+
+# Secrets (never bake into images)
+.env
+.env.*
+
+# Tests / build artifacts
+.pytest_cache
+.mypy_cache
+.ruff_cache
+dist
+build
+
+# IDE / OS
+.idea
+.vscode
+.DS_Store

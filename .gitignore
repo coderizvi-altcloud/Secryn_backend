@@ -1,0 +1,109 @@
+# ─── Secrets & environment ─────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# ─── Python / uv ───────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# uv
+.uv/
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+.ruff_cache/
+
+# Type checking / linters
+mypy.ini
+.mypy_cache/
+.dmypy.json
+dmypy.json
+pyrightconfig.json
+.pyright/
+
+# ─── JetBrains / PyCharm ───────────────────────────────────────────────────────
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+*.log
+
+# ─── Logs & temp ───────────────────────────────────────────────────────────────
+*.log
+logs/
+*.tmp
+*.temp
+*.cache
+.DS_Store
+
+# ─── Database / migrations ─────────────────────────────────────────────────────
+# Alembic (uncomment if you add it later)
+# alembic.ini
+# alembic/versions/*.pyc
+
+# SQLite (if ever used in dev)
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ─── Celery / cache / runtime ─────────────────────────────────────────────────
+celerybeat-schedule
+*.pid
+*.seed
+*.pid.lock
+
+# ─── Test credentials / local overrides ────────────────────────────────────────
+credentials.json
+token.json
+service-account.json
+google_client_secret.json

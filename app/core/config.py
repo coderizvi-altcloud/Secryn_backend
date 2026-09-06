@@ -1,0 +1,60 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
+class Settings(BaseSettings):
+    APP_NAME: str
+    APP_VERSION: str
+    DEBUG: bool
+    SECRET_KEY: str
+    REFRESH_SECRET_KEY: str
+    ALGORITHM: str
+    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    REFRESH_TOKEN_EXPIRE_DAYS: int
+    REDIS_URL: str
+    RATE_LIMIT_STORAGE_URI: str
+    ENV: str
+    ALLOWED_ORIGINS: list[str]
+    DATABASE_URL: str
+
+    HTTP_CLIENT_TIMEOUT: float = 10.0
+    HTTP_CLIENT_MAX_RETRIES: int = 3
+
+    # Google OAuth — optional server-side ID-token verification.
+    # When set, the /auth/login route verifies the client-supplied Google
+    # ID token against this client ID before creating/authenticating a user.
+    GOOGLE_CLIENT_ID: str = ""
+
+    # Comma-separated emails granted the `admin` scope (super-admin access).
+    # Empty by default — admin routes are unreachable unless configured.
+    ADMIN_EMAILS: str = ""
+
+    GOOGLE_SMTP_EMAIL: str = ""
+    GOOGLE_SMTP_PASSWORD: str = ""
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_FROM_EMAIL: str = ""
+
+    REMINDER_CHECK_INTERVAL_MINUTES: int = 1
+
+    def model_post_init(self, __context):
+        self.GOOGLE_SMTP_PASSWORD = self.GOOGLE_SMTP_PASSWORD.replace(" ", "")
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        """Admin emails as a lower-cased set for quick membership checks."""
+        return {e.strip().lower() for e in self.ADMIN_EMAILS.split(",") if e.strip()}
+
+
+    def is_admin_email(self, email: str) -> bool:
+        """Whether the given (already-validated user) email is an admin."""
+        return email.lower() in self.admin_email_set
+
+
+    model_config = {"env_file": str(_PROJECT_ROOT / ".env"), "extra": "forbid"}
+
+
+settings = Settings()

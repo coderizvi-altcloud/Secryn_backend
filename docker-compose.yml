@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      ENV: PRODUCTION
+      DEBUG: "false"
+    restart: unless-stopped
+    # The reminder loop and rate limiter/TTL revocation need real PostgreSQL
+    # and Redis — Neon/Upstash are external, so no redis/postgres services here.
+    # Point DATABASE_URL / REDIS_URL at your managed instances in .env.
