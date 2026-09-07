@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from sqlalchemy.dialects.postgresql import BYTEA
-from sqlalchemy import UUID, String, Boolean, Time, Date, Text, DateTime, ForeignKey, Index
+from sqlalchemy import UUID, String, Boolean, Text, DateTime, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.mixin import UUIDPrimaryKeyMixin, DateTimeStampMixin
@@ -31,8 +31,8 @@ class Api(Base, UUIDPrimaryKeyMixin, DateTimeStampMixin):
     name: Mapped[str] = mapped_column(String(50), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_expired: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    period_cycle: Mapped[datetime.time] = mapped_column(Time, nullable=False)
-    expiration_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    period_cycle: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expiration_date: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_reminder_sent: Mapped[datetime.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

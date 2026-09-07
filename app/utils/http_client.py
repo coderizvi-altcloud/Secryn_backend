@@ -22,14 +22,10 @@ Or use the raw client directly:
 """
 
 import asyncio
-import logging
-import time
 
 import httpx
 
 from app.core.config import settings
-
-logger = logging.getLogger(__name__)
 
 _RETRYABLE_STATUS_CODES = {500, 502, 503, 504}
 
@@ -43,7 +39,6 @@ async def startup_http_client() -> None:
     """Create the shared httpx.AsyncClient on app startup."""
     global _client
     _client = httpx.AsyncClient(timeout=httpx.Timeout(settings.HTTP_CLIENT_TIMEOUT))
-    logger.info("Shared HTTP client started")
 
 
 async def shutdown_http_client() -> None:
@@ -52,14 +47,12 @@ async def shutdown_http_client() -> None:
     if _client is not None:
         await _client.aclose()
         _client = None
-        logger.info("Shared HTTP client closed")
 
 
 def get_client() -> httpx.AsyncClient:
     """Return the shared client. Falls back to creating one if startup was skipped."""
     global _client
     if _client is None:
-        logger.warning("HTTP client used before startup — creating unmanaged fallback")
         _client = httpx.AsyncClient(timeout=httpx.Timeout(settings.HTTP_CLIENT_TIMEOUT))
     return _client
 
@@ -105,7 +98,6 @@ async def fetch_json(
     last_error: Exception | None = None
 
     for attempt in range(1, max_attempts + 1):
-        started = time.monotonic()
         try:
             response = await client.request(
                 method,
@@ -115,7 +107,6 @@ async def fetch_json(
                 json=json_body,
                 timeout=call_timeout,
             )
-            latency_ms = round((time.monotonic() - started) * 1000, 1)
 
             if response.status_code in _RETRYABLE_STATUS_CODES:
                 last_error = httpx.HTTPStatusError(
@@ -123,30 +114,14 @@ async def fetch_json(
                     request=response.request,
                     response=response,
                 )
-                logger.warning(
-                    "service=%s attempt=%d/%d status=%d latency_ms=%s outcome=retrying",
-                    service_name, attempt, max_attempts, response.status_code, latency_ms,
-                )
             else:
                 response.raise_for_status()
-                logger.info(
-                    "service=%s attempt=%d/%d status=%d latency_ms=%s outcome=ok",
-                    service_name, attempt, max_attempts, response.status_code, latency_ms,
-                )
                 return response.json()
 
         except (httpx.TimeoutException, httpx.RequestError) as exc:
-            latency_ms = round((time.monotonic() - started) * 1000, 1)
             last_error = exc
-            logger.warning(
-                "service=%s attempt=%d/%d latency_ms=%s outcome=network_error error=%s",
-                service_name, attempt, max_attempts, latency_ms, exc,
-            )
 
         if attempt < max_attempts:
             await asyncio.sleep(0.5 * (2 ** (attempt - 1)))
 
-    logger.error(
-        "service=%s outcome=exhausted_retries error=%s", service_name, last_error,
-    )
     raise last_error  # type: ignore[misc]

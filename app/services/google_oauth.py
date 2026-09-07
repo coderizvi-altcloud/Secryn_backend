@@ -15,15 +15,11 @@ no key management. For higher throughput a local JWT verification against
 Google's JWKS could be used instead.
 """
 
-import logging
-
 from fastapi import HTTPException, status
 
 from app.core.config import settings
 from app.utils.http_client import fetch_json
 from app.schemas.user import UserCreate
-
-logger = logging.getLogger(__name__)
 
 _GOOGLE_TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
@@ -60,7 +56,6 @@ async def verify_google_id_token(id_token: str) -> UserCreate:
             json_body={"id_token": id_token},
         )
     except Exception as exc:
-        logger.warning("Google token verification failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Unable to verify Google credentials.",

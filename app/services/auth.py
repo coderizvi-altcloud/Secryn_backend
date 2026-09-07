@@ -61,7 +61,6 @@ class MFAEnrollmentNeeded(HTTPException):
         )
 
 
-# ─── Token issuance helpers ────────────────────────────────────────────────────
 
 
 async def issue_token_pair(user: User) -> dict:
@@ -100,7 +99,7 @@ async def complete_mfa_upgrade(user: User) -> dict:
     return await issue_token_pair(user)
 
 
-# ─── MFA Enrollment lifecycle ──────────────────────────────────────────────────
+
 
 
 async def start_mfa_enrollment(
@@ -176,7 +175,7 @@ async def confirm_mfa_enrollment(
     return tokens
 
 
-# ─── Second-factor verification during logins ──────────────────────────────────
+
 
 
 async def perform_login_mfa(

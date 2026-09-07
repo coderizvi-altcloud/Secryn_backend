@@ -50,8 +50,8 @@ class TestCreateApiKey:
             "passphrase": "super-secret-passphrase",
             "name": "ambee api key",
             "description": "Weather API",
-            "period_cycle": "06:00:00",
-            "expiration_date": "2026-12-31",
+            "period_cycle": "2026-01-01T06:00:00Z",
+            "expiration_date": "2026-12-31T23:59:59Z",
         }
         resp = await client.post("/api/v1/api-keys", json=payload)
 
@@ -76,8 +76,8 @@ class TestCreateApiKey:
                 "api_key": "sk-x",
                 "passphrase": "short",
                 "name": "nope",
-                "period_cycle": "06:00:00",
-                "expiration_date": "2026-12-31",
+                "period_cycle": "2026-01-01T06:00:00Z",
+                "expiration_date": "2026-12-31T23:59:59Z",
             },
         )
         assert resp.status_code == 422

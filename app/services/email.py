@@ -2,8 +2,9 @@
 Email service — sends API-key expiration reminders via Gmail SMTP.
 
 Cadence:
-    Each key's `period_cycle` (a Time, e.g. 06:00:00) defines the interval at
-    which reminders are sent. A key is "due" for a reminder when:
+    Each key's `period_cycle` (a DateTime interpreted as an elapsed
+    duration) defines the interval at which reminders are sent. A key is
+    "due" for a reminder when:
         - It is not expired and not deleted.
         - And enough time has elapsed since the last reminder
           (or it has never had one).
@@ -18,7 +19,6 @@ Gmail SMTP requires an App Password (2FA must be enabled on the account):
 
 import asyncio
 import datetime
-import logging
 
 from email.message import EmailMessage
 
@@ -34,40 +34,27 @@ try:
 except ImportError:  # pragma: no cover
     aiosmtplib = None
 
-logger = logging.getLogger(__name__)
-
 _SMTP_READY = bool(settings.GOOGLE_SMTP_EMAIL and settings.GOOGLE_SMTP_PASSWORD)
 
 
 # ─── Interval helpers ──────────────────────────────────────────────────────────
 
 
-def period_cycle_to_interval(period_cycle: datetime.time) -> datetime.timedelta:
+def period_cycle_to_interval(period_cycle: datetime.datetime) -> datetime.timedelta:
     """
-    Convert a Time (00:00:00) into an elapsed-time interval.
+    Convert a DateTime field into an elapsed-time interval.
 
-    The Time value encodes hours:minutes:seconds as a duration.
-    e.g. 24:00:00 is not possible on a clock, so 24h is entered as
-    something like 00:00:00? Ambiguity alert.
+    The DateTime value is interpreted as an elapsed duration. The
+    day-of-month encodes the number of whole days and the time-of-day
+    encodes hours:minutes:seconds:
+        - 0001-01-01 06:00:00 → 6 hours
+        - 0001-01-02 06:00:00 → 1 day + 6 hours (30 hours)
+        - 0001-01-01 00:30:00 → 30 minutes
 
-    We interpret the Time's hour/minute/second as hours:minutes:seconds
-    of elapsed time. So period_cycle=06:30:00 → 6h30m interval.
-    If hour==0 and minute>0 we treat it as minutes; if hour>0 the hour
-    field dominates. For a straight "every N hours" usage the user would
-    enter 06:00:00 for 6 hours, 24:00:00 is unavailable (max 23:59:59),
-    so 24h must be expressed as 00:00:00 meaning 24h is NOT representable.
-
-    Practical guidance: enter the cycle as H:MM:SS where each unit is an
-    elapsed duration, e.g. every 6 hours → 06:00:00, every 24 hours →
-    treat 24 as out-of-range so we allow up to 23 hours per single value.
-    For 24h the user should use 00:00:00 which we interpret as 24 hours
-    (the default for a "daily" reminder).
+    This lets a user specify a cadence in days and/or hours directly.
     """
-    if period_cycle.hour == 0 and period_cycle.minute == 0 and period_cycle.second == 0:
-        # 00:00:00 → interpret as 24 hours (once per day)
-        return datetime.timedelta(hours=24)
-
     return datetime.timedelta(
+        days=max(period_cycle.day - 1, 0),
         hours=period_cycle.hour,
         minutes=period_cycle.minute,
         seconds=period_cycle.second,
@@ -122,18 +109,17 @@ async def _send_email(to_address: str, subject: str, plain_body: str) -> None:
         password=settings.GOOGLE_SMTP_PASSWORD,
         start_tls=True,
     )
-    logger.info("Reminder email sent to %s", to_address)
 
 
-def _format_reminder_body(api: Api) -> str:
+def _format_reminder_body(api: Api, now: datetime.datetime) -> str:
     """Build the plain-text reminder body for a single API key."""
-    days_left = (api.expiration_date - datetime.date.today()).days
+    days_left = (api.expiration_date - now).days
     days_left = max(days_left, 0)
     return (
         f"Hello {api.user.name or api.user.email},\n\n"
         f"This is a reminder that your API key '{api.name}' "
         f"will expire on {api.expiration_date.isoformat()} "
-        f"({days_left} day(s) from today).\n\n"
+        f"({days_left} day(s) from now).\n\n"
         f"Please take action before it expires to avoid service disruption.\n\n"
         f"Best regards,\n{settings.APP_NAME}"
     )
@@ -156,7 +142,6 @@ async def send_due_reminders(db: AsyncSession) -> int:
         Number of reminder emails sent.
     """
     if not _SMTP_READY:
-        logger.warning("SMTP not configured — skipping reminder pass")
         return 0
 
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -171,10 +156,9 @@ async def send_due_reminders(db: AsyncSession) -> int:
             await _send_email(
                 api.user.email,
                 subject=f"[{settings.APP_NAME}] Your API key '{api.name}' is expiring soon",
-                plain_body=_format_reminder_body(api),
+                plain_body=_format_reminder_body(api, now),
             )
         except Exception:
-            logger.exception("Failed to send reminder for API key %s", api.id)
             continue
 
         api.last_reminder_sent = now
@@ -197,17 +181,14 @@ async def reminder_loop(stop_event: asyncio.Event) -> None:
     Args:
         stop_event: asyncio.Event; when set, the loop exits cleanly.
     """
-    logger.info("Reminder loop started")
     interval = max(settings.REMINDER_CHECK_INTERVAL_MINUTES, 1) * 60
 
     while not stop_event.is_set():
         try:
             async with SessionLocal() as db:
-                sent = await send_due_reminders(db)
-                if sent:
-                    logger.info("Reminder pass sent %d email(s)", sent)
+                await send_due_reminders(db)
         except Exception:
-            logger.exception("Reminder pass failed")
+            pass
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=interval)
@@ -219,10 +200,10 @@ async def reminder_loop(stop_event: asyncio.Event) -> None:
 #
 # 1. Gmail SMTP requires an App Password (NOT your account password).
 # 2. aiosmtplib.send with start_tls=True handles STARTTLS on port 587.
-# 3. period_cycle (Time) is interpreted as an elapsed duration:
-#    - 06:00:00 → every 6 hours
-#    - 00:30:00 → every 30 minutes
-#    - 00:00:00 → every 24 hours (daily)
+# 3. period_cycle (DateTime) is interpreted as an elapsed duration:
+#    - 0001-01-01 06:00:00 → every 6 hours
+#    - 0001-01-01 00:30:00 → every 30 minutes
+#    - 0001-01-02 00:00:00 → every 1 day (daily)
 # 4. Reminders stop once a key is marked expired (is_expired=True) or deleted.
 # 5. The reminder loop is lightweight and fault-tolerant — a failed email
 #    for one key doesn't abort the pass, and the same key is retried on the

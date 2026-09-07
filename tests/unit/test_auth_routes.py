@@ -10,6 +10,9 @@ from tests.conftest import make_user
 @pytest.fixture(autouse=True)
 def _patch_dependencies():
     with patch(
+        "app.api.endpoint.auth.is_google_oauth_enabled",
+        return_value=False,
+    ), patch(
         "app.api.endpoint.auth.get_user_by_google_id",
         new=AsyncMock(return_value=None),
     ), patch(

@@ -30,7 +30,6 @@ from app.schemas.api import ApiCreate
 from app.services.encryption import encrypt, decrypt, generate_kdf_salt
 
 
-# ─── Encrypt + Store ────────────────────────────────────────────────────────────
 
 
 async def store_api_key(
@@ -67,7 +66,7 @@ async def store_api_key(
     )
 
 
-# ─── Fetch + Decrypt ───────────────────────────────────────────────────────────
+
 
 
 async def retrieve_api_key(

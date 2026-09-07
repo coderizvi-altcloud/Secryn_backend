@@ -1,11 +1,7 @@
-import logging
-
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from .config import settings
-
-logger = logging.getLogger("sahaay")
 
 
 class AppException(Exception):
@@ -57,9 +53,6 @@ class ExternalServiceException(AppException):
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppException)
     async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
-        logger.warning(
-            "%s: %s (%s %s)", exc.__class__.__name__, exc.detail, request.method, request.url.path
-        )
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.detail},
@@ -68,7 +61,6 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
         detail = "Internal server error"
         if settings.DEBUG:
             detail = f"{exc.__class__.__name__}: {exc}"
